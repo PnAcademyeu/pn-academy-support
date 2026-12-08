@@ -1,0 +1,23 @@
+name: PN Academy Support build
+
+# Builds the branded Windows (exe/msi), macOS (dmg) and Android (apk) packages and
+# attaches them to a pre-release named by the "tag" input.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload the packages to"
+        required: true
+        default: "pn-preview"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/flutter-build.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: ${{ inputs.tag }}
