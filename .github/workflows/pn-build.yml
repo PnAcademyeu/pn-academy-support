@@ -1,7 +1,8 @@
 name: PN Academy Support build
 
 # Builds the branded Windows (exe/msi), macOS (dmg) and Android (apk) packages and
-# attaches them to a pre-release named by the "tag" input.
+# attaches them to a pre-release named by the "tag" input, then copies the main
+# packages under plain names to the fixed "pn-support" release (pn-publish.yml).
 
 on:
   workflow_dispatch:
@@ -21,3 +22,12 @@ jobs:
     with:
       upload-artifact: true
       upload-tag: ${{ inputs.tag }}
+
+  publish:
+    needs: build
+    # One platform failing (e.g. no free macOS arm64 runner) must not stop the
+    # packages that did build from reaching the fixed release.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/pn-publish.yml
+    with:
+      tag: ${{ inputs.tag }}

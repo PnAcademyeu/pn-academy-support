@@ -1,0 +1,50 @@
+name: PN Academy Support publish
+
+# Copies the main packages of a build release under plain names to the fixed
+# "pn-support" release, whose download URLs the pnacademy.net apps page links to.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Build release tag to copy the packages from"
+        required: true
+        default: "pn-preview"
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish-named:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SRC_TAG: ${{ inputs.tag }}
+      DST_TAG: pn-support
+    steps:
+      - name: Copy packages under plain names
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src out
+          gh release download "$SRC_TAG" --dir src --pattern '*.exe' --pattern '*.dmg' --pattern '*.apk'
+          ls -l src
+          copy() { if [ -n "$1" ] && [ -f "src/$1" ]; then cp "src/$1" "out/$2"; echo "$1 -> $2"; else echo "missing for $2"; fi; }
+          copy "$(ls src | grep -E -- '-x86_64\.exe$' | head -1 || true)"    PN-Academy-Support-Windows.exe
+          copy "$(ls src | grep -E -- '-aarch64\.exe$' | head -1 || true)"   PN-Academy-Support-Windows-ARM.exe
+          copy "$(ls src | grep -E -- '-x86_64\.dmg$' | head -1 || true)"    PN-Academy-Support-Mac.dmg
+          copy "$(ls src | grep -E -- '-aarch64\.dmg$' | head -1 || true)"   PN-Academy-Support-Mac-Apple-Silicon.dmg
+          copy "$(ls src | grep -E -- '-universal\.apk$' | head -1 || true)" PN-Academy-Support-Android.apk
+          test -n "$(ls out)"
+          if ! gh release view "$DST_TAG" >/dev/null 2>&1; then
+            gh release create "$DST_TAG" --target "$GITHUB_SHA" --title "PN Academy Support" \
+              --notes "PN Academy Support: remote help for PN Academy lessons. Based on RustDesk (AGPL-3.0). Source code: https://github.com/${GH_REPO}"
+          fi
+          gh release upload "$DST_TAG" out/* --clobber
+          gh release view "$DST_TAG" --json assets --jq '.assets[].name'
