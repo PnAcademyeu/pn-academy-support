@@ -2,8 +2,8 @@
 // RustDesk custom client applies its signed custom.txt.
 //
 // The server values are compiled in from the repository variables
-// PN_RENDEZVOUS_SERVER, PN_RELAY_SERVER and PN_RS_PUB_KEY; when they are empty the
-// stock RustDesk defaults stay in effect.
+// PN_RENDEZVOUS_SERVER, PN_RELAY_SERVER and PN_RS_PUB_KEY; when they are empty
+// PN Academy's own server below is used.
 
 pub const APP_NAME: &str = "PN-Academy-Support";
 
@@ -25,13 +25,22 @@ pub fn apply() {
         (
             keys::OPTION_CUSTOM_RENDEZVOUS_SERVER,
             option_env!("PN_RENDEZVOUS_SERVER"),
+            PN_SERVER,
         ),
-        (keys::OPTION_RELAY_SERVER, option_env!("PN_RELAY_SERVER")),
-        (keys::OPTION_KEY, option_env!("PN_RS_PUB_KEY")),
+        (
+            keys::OPTION_RELAY_SERVER,
+            option_env!("PN_RELAY_SERVER"),
+            PN_SERVER,
+        ),
+        (keys::OPTION_KEY, option_env!("PN_RS_PUB_KEY"), PN_SERVER_KEY),
     ];
-    for (k, v) in preset {
-        if let Some(v) = v.map(str::trim).filter(|v| !v.is_empty()) {
-            settings.insert(k.to_owned(), v.to_owned());
-        }
+    for (k, v, default) in preset {
+        let v = v.map(str::trim).filter(|v| !v.is_empty()).unwrap_or(default);
+        settings.insert(k.to_owned(), v.to_owned());
     }
 }
+
+// PN Academy's own RustDesk Server OSS (Hetzner, Nuremberg), used when the
+// repository variables are empty. Neither value is secret: the key is the public half.
+const PN_SERVER: &str = "116.203.116.83";
+const PN_SERVER_KEY: &str = "teSQXeaew+A89BEIanI4q9UetII8ncZ+mTorzWJUrRg=";
