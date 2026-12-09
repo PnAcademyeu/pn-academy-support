@@ -11,23 +11,44 @@ on:
         description: "Release tag to upload the packages to"
         required: true
         default: "pn-preview"
+  # Pushing a change to this file builds into the tag written in it.
+  push:
+    branches: [master]
+    paths: ['.github/pn-build-tag']
 
 permissions:
   contents: write
 
 jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/pn-build-tag
+          sparse-checkout-cone-mode: false
+      - id: tag
+        shell: bash
+        run: |
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then tag="$(tr -d '[:space:]' < .github/pn-build-tag)"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: tag
     uses: ./.github/workflows/flutter-build.yml
     secrets: inherit
     with:
       upload-artifact: true
-      upload-tag: ${{ inputs.tag }}
+      upload-tag: ${{ needs.tag.outputs.tag }}
 
   publish:
-    needs: build
+    needs: [tag, build]
     # One platform failing (e.g. no free macOS arm64 runner) must not stop the
     # packages that did build from reaching the fixed release.
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/pn-publish.yml
     with:
-      tag: ${{ inputs.tag }}
+      tag: ${{ needs.tag.outputs.tag }}
